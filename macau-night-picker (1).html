@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>澳門夜抽 · 一按即抽</title>
+
+<!-- PWA 基本設定，未來可直接加入 manifest.json 與 service worker 升級為可安裝 App -->
+<meta name="theme-color" content="#12102A">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="澳門夜抽">
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@500;700;900&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+
+<style>
+  :root{
+    --bg-deep:#12102A;
+    --bg-surface:#1E1B3A;
+    --bg-surface-2:#262148;
+    --gold:#E8B04B;
+    --coral:#E85C4A;
+    --text-light:#F5F0E6;
+    --text-muted:#A79FC9;
+    --line:rgba(232,176,75,0.18);
+  }
+
+  *{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+
+  html,body{
+    margin:0; padding:0; height:100%;
+    background:
+      radial-gradient(circle at 50% -10%, rgba(232,92,74,0.18), transparent 55%),
+      radial-gradient(circle at 85% 15%, rgba(232,176,75,0.10), transparent 45%),
+      var(--bg-deep);
+    color:var(--text-light);
+    font-family:'Noto Sans TC', sans-serif;
+    overflow-x:hidden;
+  }
+
+  .app{
+    min-height:100vh;
+    min-height:100dvh;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    padding:32px 20px calc(28px + env(safe-area-inset-bottom));
+    position:relative;
+  }
+
+  /* 頂部標題 */
+  header{
+    width:100%;
+    max-width:460px;
+    text-align:center;
+    margin-bottom:18px;
+  }
+  header .eyebrow{
+    font-size:12px;
+    letter-spacing:0.35em;
+    color:var(--gold);
+    font-weight:500;
+    margin-bottom:6px;
+  }
+  header h1{
+    font-family:'Noto Serif TC', serif;
+    font-weight:900;
+    font-size:28px;
+    margin:0;
+    letter-spacing:0.06em;
+    background:linear-gradient(120deg, var(--gold), #fff2d0 45%, var(--coral));
+    -webkit-background-clip:text;
+    background-clip:text;
+    color:transparent;
+  }
+  header p{
+    margin:8px 0 0;
+    font-size:13px;
+    color:var(--text-muted);
+  }
+
+  /* 舞台區：卡片顯示區 */
+  .stage{
+    width:100%;
+    max-width:460px;
+    flex:1;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    min-height:280px;
+  }
+
+  .placeholder{
+    text-align:center;
+    color:var(--text-muted);
+    padding:40px 24px;
+    border:1px dashed var(--line);
+    border-radius:20px;
+    width:100%;
+  }
+  .placeholder .glyph{
+    font-size:34px;
+    margin-bottom:10px;
+    opacity:0.8;
+  }
+  .placeholder .hint{
+    font-size:14px;
+    line-height:1.7;
+  }
+
+  /* 結果卡片 */
+  .card{
+    width:100%;
+    background:linear-gradient(180deg, var(--bg-surface), var(--bg-surface-2));
+    border:1px solid var(--line);
+    border-radius:24px;
+    padding:26px 24px 22px;
+    box-shadow:0 20px 50px rgba(0,0,0,0.35);
+    animation:riseIn 0.5s cubic-bezier(.2,.8,.25,1);
+  }
+  @keyframes riseIn{
+    from{ opacity:0; transform:translateY(18px) scale(0.98); }
+    to{ opacity:1; transform:translateY(0) scale(1); }
+  }
+
+  .card .tag{
+    display:inline-block;
+    font-size:11px;
+    letter-spacing:0.18em;
+    color:var(--bg-deep);
+    background:var(--gold);
+    padding:4px 10px;
+    border-radius:999px;
+    font-weight:700;
+    margin-bottom:14px;
+  }
+
+  .card h2{
+    font-family:'Noto Serif TC', serif;
+    font-weight:900;
+    font-size:26px;
+    margin:0 0 8px;
+    line-height:1.35;
+    color:var(--text-light);
+  }
+
+  .card .desc{
+    font-size:14.5px;
+    line-height:1.75;
+    color:#DCD6F5;
+    margin:0 0 18px;
+  }
+
+  .card .reason{
+    font-size:13px;
+    line-height:1.7;
+    color:var(--gold);
+    background:rgba(232,176,75,0.08);
+    border-left:3px solid var(--gold);
+    padding:10px 12px;
+    border-radius:6px;
+    margin-bottom:18px;
+  }
+
+  .card .info{
+    display:flex;
+    flex-direction:column;
+    gap:10px;
+    border-top:1px solid var(--line);
+    padding-top:16px;
+  }
+  .card .info-row{
+    display:flex;
+    gap:10px;
+    font-size:13.5px;
+    color:var(--text-muted);
+    line-height:1.6;
+  }
+  .card .info-row .k{
+    flex:0 0 52px;
+    color:var(--gold);
+    font-weight:700;
+  }
+  .card .info-row .v{ flex:1; color:#EDE7FF; }
+
+  /* 抽選按鈕 */
+  .picker{
+    margin-top:26px;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    gap:10px;
+  }
+
+  .roll-btn{
+    width:132px;
+    height:132px;
+    border-radius:50%;
+    border:none;
+    cursor:pointer;
+    position:relative;
+    background:radial-gradient(circle at 35% 30%, #ffd98a, var(--gold) 55%, #b9791f 100%);
+    box-shadow:
+      0 0 0 6px rgba(232,176,75,0.10),
+      0 0 0 12px rgba(232,176,75,0.06),
+      0 14px 30px rgba(232,92,74,0.35);
+    font-family:'Noto Serif TC', serif;
+    font-weight:900;
+    font-size:22px;
+    color:#2A1600;
+    letter-spacing:0.1em;
+    transition:transform 0.15s ease;
+  }
+  .roll-btn:active{ transform:scale(0.94); }
+  .roll-btn.rolling{
+    animation:pulse 0.55s ease-in-out infinite;
+  }
+  @keyframes pulse{
+    0%,100%{ transform:scale(1); }
+    50%{ transform:scale(0.95); }
+  }
+
+  .roll-caption{
+    font-size:12px;
+    color:var(--text-muted);
+    letter-spacing:0.05em;
+  }
+
+  footer{
+    margin-top:22px;
+    font-size:11px;
+    color:rgba(167,159,201,0.6);
+    text-align:center;
+    max-width:460px;
+    line-height:1.6;
+  }
+
+  @media (prefers-reduced-motion: reduce){
+    .card{ animation:none; }
+    .roll-btn.rolling{ animation:none; }
+  }
+</style>
+</head>
+<body>
+
+<div class="app">
+  <header>
+    <div class="eyebrow">MACAU NIGHT PICKER</div>
+    <h1>澳門夜抽</h1>
+    <p>一按即抽，今晚去邊度，唔使諗</p>
+  </header>
+
+  <div class="stage" id="stage">
+    <div class="placeholder" id="placeholder">
+      <div class="glyph">🎲</div>
+      <div class="hint">仲未抽過<br>撳低面嘅金色圓掣，即刻俾你一個今晚活動</div>
+    </div>
+  </div>
+
+  <div class="picker">
+    <button class="roll-btn" id="rollBtn" aria-label="隨機抽選一個澳門晚間活動">
+      <span id="btnLabel">抽一個</span>
+    </button>
+    <div class="roll-caption" id="caption">撳掣，隨機抽一個，唔問任何問題</div>
+  </div>
+
+  <footer>
+    資訊僅供參考，實際地址／營業時間／電話請以店家或 Google 地圖最新公告為準。
+  </footer>
+</div>
+
+<script>
+(function(){
+
+  // ------------------------------------------------------------------
+  // 資料庫：澳門晚間活動（美食、夜市、夜景、表演）
+  // reason／address／phone／hours 皆為選填欄位，缺值時介面會自動隱藏該行
+  // ------------------------------------------------------------------
+  const ACTIVITIES = [
+    {
+      name: "康公夜市掃街",
+      tag: "夜市小食",
+      desc: "澳門近年人氣崛起嘅夜市，由傍晚開到深夜，兩旁有燒烤、炒海鮮、甜品等大排檔攤位，邊行邊食，好熱鬧。",
+      reason: "唔使坐定定，隨意行隨意揀，適合唔想諗食咩嘅晚上。",
+      address: "澳門新橋爐石塘巷康公廟前地一帶",
+      hours: "約 17:00 至深夜（依攤位而定）",
+      phone: "各攤檔各異，現場查詢"
+    },
+    {
+      name: "官也街覓食之旅",
+      tag: "美食街",
+      desc: "氹仔最出名嘅美食街，兩邊全部係老字號食肆同手信店，其中誠昌飯店嘅水蟹粥同金沙大蝦最出名。",
+      reason: "一條街齊集多間名店，肚餓行到嗰度自然搵到嘢食。",
+      address: "澳門氹仔官也街",
+      hours: "多數店舖 11:00–22:00 左右",
+      phone: "誠昌飯店：(853) 2882 7565"
+    },
+    {
+      name: "大三巴牌坊夜遊",
+      tag: "地標夜景",
+      desc: "澳門地標建築，入夜後燈光投射令石牌坊更添莊嚴，晚上遊人相對日間較少，適合慢慢欣賞同影相。",
+      reason: "唔使門票，全年開放，夜晚打卡光影效果特別靚。",
+      address: "澳門大三巴斜巷",
+      hours: "全日開放（戶外景點）",
+      phone: ""
+    },
+    {
+      name: "西灣湖廣場音樂噴泉",
+      tag: "夜間表演",
+      desc: "西灣湖畔嘅大型音樂噴泉，配合燈光同音樂噴射水柱，晚上定時表演，係本地人同遊客都會去嘅免費節目。",
+      reason: "免費、定時開演，適合飯後散步順便睇表演。",
+      address: "澳門西灣湖廣場",
+      hours: "一般於晚上 20:00、21:00 等時段表演（以現場公告為準）",
+      phone: ""
+    },
+    {
+      name: "澳門旅遊塔高空覽夜景",
+      tag: "觀景 / 餐飲",
+      desc: "登上 338 米高嘅旅遊塔觀光層，可以 360 度俯瞰澳門夜景，塔內亦有旋轉餐廳可以邊食飯邊賞景。",
+      reason: "想睇到成個澳門半島同大橋嘅夜景，呢度視野最靚。",
+      address: "澳門觀光塔前地 · 澳門旅遊塔會展娛樂中心",
+      hours: "觀光層約 10:00–21:00（末代進場提前）",
+      phone: "(853) 2893 3339"
+    },
+    {
+      name: "威尼斯人貢多拉船河",
+      tag: "室內遊船",
+      desc: "喺威尼斯人度假村嘅室內運河搭貢多拉船，船夫仲會高歌意大利民謠，兩岸係仿威尼斯建築，唔怕落雨都可以玩。",
+      reason: "唔受天氣影響，浪漫又新奇，啱情侶或者一家人。",
+      address: "澳門路氹金光大道望德聖母灣大馬路 · 澳門威尼斯人",
+      hours: "約 11:00–23:00",
+      phone: "(853) 2882 8888"
+    },
+    {
+      name: "巴黎人鐵塔燈光秀",
+      tag: "地標燈光秀",
+      desc: "澳門巴黎人度假村門口嘅巴黎鐵塔複製品，每晚定時上演燈光秀，塔身閃燈變化配合背景音樂。",
+      reason: "免費觀賞，每晚多場，啱晚飯後散步順路睇。",
+      address: "澳門路氹連貫公路 · 澳門巴黎人",
+      hours: "每晚多場，通常 18:00 起每小時一場",
+      phone: "(853) 8111 9999"
+    },
+    {
+      name: "媽閣廟夜遊",
+      tag: "古蹟夜景",
+      desc: "澳門最古老廟宇之一，紅牆綠瓦配住廟前香火裊裊，入夜後遊人較少，感受另一種寧靜氛圍。",
+      reason: "遠離繁囂賭場區，感受返澳門最原始嘅一面。",
+      address: "澳門媽閣廟前地",
+      hours: "07:00–18:00（部分區域可於外圍夜遊）",
+      phone: ""
+    },
+    {
+      name: "議事亭前地／玫瑰堂夜賞",
+      tag: "世遺歷史城區",
+      desc: "澳門歷史城區核心地段，波浪形石地磚配住黃色歐陸建築，入夜後燈光將建築照得金黃，係散步好去處。",
+      reason: "周邊食肆、甜品店林立，睇完靚景可以就近醫肚。",
+      address: "澳門議事亭前地",
+      hours: "全日開放（戶外景點）",
+      phone: ""
+    },
+    {
+      name: "新馬路蛋撻掃街",
+      tag: "甜品消夜",
+      desc: "喺瑪嘉烈蛋撻店或者附近老字號，買番個熱辣辣嘅葡式蛋撻，外皮酥脆，蛋漿香滑，做手信或者即食都啱。",
+      reason: "細細個唔算正餐，宵夜想食甜嘢嘅話啱晒。",
+      address: "澳門馬統領圍66號（瑪嘉烈蛋撻店）",
+      hours: "平日 08:30–16:30／週末 10:00–18:00（週三休息，晚間時段有限）",
+      phone: "(853) 2871 0032"
+    },
+    {
+      name: "卜卜蜆海鮮宵夜",
+      tag: "海鮮大排檔",
+      desc: "以順德風味卜卜蜆聞名嘅大排檔式食店，新鮮蜆蒜蓉爆炒，鑊氣十足，好多本地人夜晚幫襯宵夜。",
+      reason: "營業到凌晨，屬於澳門人真正嘅宵夜之選。",
+      address: "澳門下環媽閣豐順新邨第三座",
+      hours: "18:00–凌晨02:00",
+      phone: "現場查詢"
+    },
+    {
+      name: "漁人碼頭歐陸風情夜遊",
+      tag: "主題園區夜景",
+      desc: "仿歐洲城堡同羅馬式建築群嘅主題園區，入夜後配合燈光，好似置身異國小鎮，適合影相打卡。",
+      reason: "唔使入場費，園區戶外部分任行任影。",
+      address: "澳門孫逸仙大馬路 · 澳門漁人碼頭",
+      hours: "戶外園區全日開放",
+      phone: ""
+    },
+    {
+      name: "大炮台俯瞰澳門夜景",
+      tag: "高地夜景",
+      desc: "澳門歷史城區世遺一部分，位處全澳最高點之一，可以俯瞰澳門半島同對岸夜景，係本地人拍拖散步熱點。",
+      reason: "地勢高、視野開揚，睇夜景之餘仲可以順遊大三巴。",
+      address: "澳門哪咤廟斜巷22號",
+      hours: "07:00–19:00（部分戶外平台可延至較晚）",
+      phone: ""
+    },
+    {
+      name: "龍環葡韻花園夜間散步",
+      tag: "花園散步",
+      desc: "氹仔湖畔一排葡式住宅建築，粉綠色外牆配住花園樹木，晚上燈光柔和，係附近街坊夜跑同散步嘅地方。",
+      reason: "節奏慢、人流少，想靜靜散步消化下晚餐啱晒。",
+      address: "澳門氹仔海邊馬路",
+      hours: "花園戶外部分全日開放",
+      phone: ""
+    },
+    {
+      name: "崗頂前地夜遊",
+      tag: "文青散步",
+      desc: "澳門其中一個最有歐陸風情嘅小廣場，配住崗頂劇院同聖奧斯定教堂，晚上遊人較少，寧靜有情調。",
+      reason: "適合唔想去人多景點，想搵個靜雞雞角落嘆下澳門。",
+      address: "澳門崗頂前地",
+      hours: "全日開放（戶外景點）",
+      phone: ""
+    },
+    {
+      name: "新八佰伴周邊掃街",
+      tag: "市區夜市小食",
+      desc: "新馬路至新八佰伴一帶入夜後有唔少小食攤同茶餐廳仍然營業，適合純粹想食下地道街頭小食嘅夜晚。",
+      reason: "近市中心，交通方便，隨時可以中途加返個消夜。",
+      address: "澳門新馬路至南灣大馬路一帶",
+      hours: "多數店舖營業至 22:00–23:00",
+      phone: "各店各異，現場查詢"
+    }
+  ];
+
+  const stage = document.getElementById('stage');
+  const placeholder = document.getElementById('placeholder');
+  const rollBtn = document.getElementById('rollBtn');
+  const btnLabel = document.getElementById('btnLabel');
+  const caption = document.getElementById('caption');
+
+  let rolling = false;
+  let lastIndex = -1;
+
+  function buildInfoRow(key, value){
+    if(!value) return '';
+    return `<div class="info-row"><div class="k">${key}</div><div class="v">${value}</div></div>`;
+  }
+
+  function renderCard(item){
+    const rows = [
+      buildInfoRow('地址', item.address),
+      buildInfoRow('時間', item.hours),
+      buildInfoRow('電話', item.phone)
+    ].join('');
+
+    stage.innerHTML = `
+      <div class="card">
+        <span class="tag">${item.tag}</span>
+        <h2>${item.name}</h2>
+        <p class="desc">${item.desc}</p>
+        ${item.reason ? `<div class="reason">💡 ${item.reason}</div>` : ''}
+        ${rows ? `<div class="info">${rows}</div>` : ''}
+      </div>
+    `;
+  }
+
+  function pickRandom(){
+    // 避免連續兩次抽到同一個（活動數量足夠時）
+    let idx;
+    do{
+      idx = Math.floor(Math.random() * ACTIVITIES.length);
+    }while(ACTIVITIES.length > 1 && idx === lastIndex);
+    lastIndex = idx;
+    return ACTIVITIES[idx];
+  }
+
+  function roll(){
+    if(rolling) return;
+    rolling = true;
+    rollBtn.classList.add('rolling');
+    btnLabel.textContent = '抽緊…';
+    caption.textContent = '緣分揀緊緊…';
+
+    // 短暫延遲製造「抽選中」的感覺，符合一按即得但有儀式感
+    setTimeout(function(){
+      const item = pickRandom();
+      renderCard(item);
+      rollBtn.classList.remove('rolling');
+      btnLabel.textContent = '再抽一個';
+      caption.textContent = '唔啱心水？可以再撳一次';
+      rolling = false;
+    }, 450);
+  }
+
+  rollBtn.addEventListener('click', roll);
+
+})();
+</script>
+
+</body>
+</html>
